@@ -1,4 +1,3 @@
-import json
 import re
 from pathlib import Path
 from urllib.parse import quote
@@ -6,22 +5,44 @@ from urllib.parse import quote
 import requests
 
 API = "https://commons.wikimedia.org/w/api.php"
-HEADERS = {"User-Agent": "AIContentFactory/1.0 (documentary video; contact: repository owner)"}
-ALLOWED_LICENSES = {"cc0", "public domain", "cc by", "cc by-sa", "cc-by", "cc-by-sa"}
+HEADERS = {"User-Agent": "AIContentFactory/2.0 (documentary video; https://github.com/techflowindustries/AI-Content-Factory)"}
 
 
 def _clean(value):
-    return re.sub(r"<[^>]+>", " ", str(value or "")).strip()
+    return re.sub(r"<[^>]+>", " ", str(value or "")).replace("&nbsp;", " ").strip()
 
 
-def search_commons(query, output_dir, limit=3):
-    """Find and download reusable Wikimedia Commons images with explicit license metadata."""
+def _license_allowed(short_name, usage):
+    text = f"{short_name} {usage}".lower()
+    text = re.sub(r"<[^>]+>", " ", text)
+    # Reject non-commercial and no-derivatives licenses explicitly.
+    if any(term in text for term in ("non-commercial", "noncommercial", " nc ", "no derivatives", "no-derivatives", " nd ")):
+        return False
+    if "public domain" in text or "cc0" in text or "creative commons zero" in text:
+        return True
+    return bool(re.search(r"(?:cc|creative commons)\s*(?:by|attribution)(?:\s*[- ]?sa|\s+share[- ]?alike)?(?:\s|\d|$)", text))
+
+
+def _search_terms(visual):
+    text = re.sub(r"^(cena|scene)\s*\d+\s*[:.-]?\s*", "", str(visual), flags=re.I)
+    text = re.sub(r"\([^)]*\)", " ", text)
+    text = re.sub(r"[^\w\s-]", " ", text, flags=re.UNICODE)
+    words = [w for w in text.split() if w.lower() not in {
+        "imagem", "imagens", "de", "do", "da", "dos", "das", "em", "com",
+        "mostrando", "mostra", "b-roll", "cena", "gráfico", "animado",
+        "animada", "ilustrando", "ilustrar", "sobre", "para", "documento",
+        "documentos", "motion", "graphics"
+    }]
+    return " ".join(words[:7]).strip() or "economy business"
+
+
+def search_commons(query, output_dir, limit=1):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     params = {
         "action": "query", "format": "json", "generator": "search",
         "gsrsearch": f"filetype:bitmap {query}", "gsrnamespace": 6,
-        "gsrlimit": limit * 3, "prop": "imageinfo",
+        "gsrlimit": 20, "prop": "imageinfo",
         "iiprop": "url|extmetadata", "iiurlwidth": 1600
     }
     try:
@@ -36,10 +57,9 @@ def search_commons(query, output_dir, limit=3):
     for page in pages.values():
         info = (page.get("imageinfo") or [{}])[0]
         meta = info.get("extmetadata", {})
-        license_name = _clean(meta.get("LicenseShortName", {}).get("value"))
+        short_name = _clean(meta.get("LicenseShortName", {}).get("value"))
         usage = _clean(meta.get("UsageTerms", {}).get("value"))
-        license_url = _clean(meta.get("LicenseUrl", {}).get("value"))
-        if license_name.lower().strip() not in ALLOWED_LICENSES and usage.lower().strip() not in ALLOWED_LICENSES:
+        if not _license_allowed(short_name, usage):
             continue
         url = info.get("thumburl") or info.get("url")
         if not url:
@@ -56,12 +76,13 @@ def search_commons(query, output_dir, limit=3):
             target.write_bytes(data.content)
         except Exception:
             continue
+        title = page.get("title", "")
         found.append({
             "path": str(target),
-            "title": page.get("title", ""),
-            "page_url": "https://commons.wikimedia.org/wiki/" + quote(page.get("title", "").replace(" ", "_")),
-            "license": license_name or usage,
-            "license_url": license_url,
+            "title": title,
+            "page_url": "https://commons.wikimedia.org/wiki/" + quote(title.replace(" ", "_")),
+            "license": short_name or usage,
+            "license_url": _clean(meta.get("LicenseUrl", {}).get("value")),
             "artist": _clean(meta.get("Artist", {}).get("value")),
             "credit": _clean(meta.get("Credit", {}).get("value"))
         })
@@ -73,11 +94,15 @@ def search_commons(query, output_dir, limit=3):
 def find_scene_images(visuals, output_dir):
     assets, credits = [], []
     for index, visual in enumerate(visuals):
-        query = re.sub(r"^(cena|scene)\s*\d+\s*[:.-]?\s*", "", str(visual), flags=re.I)
-        matches = search_commons(query[:160], Path(output_dir) / f"scene_{index:02d}", limit=1)
+        query = _search_terms(visual)
+        matches = search_commons(query, Path(output_dir) / f"scene_{index:02d}", limit=1)
+        if not matches and len(query.split()) > 3:
+            matches = search_commons(" ".join(query.split()[:3]), Path(output_dir) / f"scene_{index:02d}_broad", limit=1)
         if matches:
             assets.append(matches[0])
             credits.append(matches[0])
+            print(f"Imagem encontrada para cena {index + 1}: {matches[0]['title']}")
         else:
             assets.append(None)
+            print(f"Sem imagem licenciada para cena {index + 1}; será usado fundo gráfico.")
     return assets, credits
