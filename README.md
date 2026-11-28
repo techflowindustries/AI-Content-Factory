@@ -1,45 +1,41 @@
-# AI Content Factory
+# AI Content Factory — Finance Edition
 
-MVP em nuvem para pesquisar pautas de tecnologia/IA, gerar roteiros com Gemini e renderizar um vídeo vertical de teste com Python + FFmpeg.
+Automação inicial em nuvem para descobrir pautas de economia, dinheiro, negócios e investimentos, criar roteiros em português brasileiro e renderizar um vídeo vertical de teste.
 
-## Estado desta versão
+## Pipeline atual
 
-- [x] Pesquisa inicial por RSS
-- [x] Geração de roteiro via Gemini API
-- [x] Renderização de vídeo vertical MP4
-- [x] Execução agendada no GitHub Actions
-- [ ] Narração TTS
-- [ ] Legendas sincronizadas
-- [ ] Publicação automática nas redes
-- [ ] Coleta de métricas
+1. Coleta pautas de Google Trends RSS e Google News RSS.
+2. Filtra pautas relacionadas a economia e finanças.
+3. Ranqueia por relevância financeira, atualidade e tráfego informado pelo feed.
+4. Usa Groq para criar um roteiro original.
+5. Gera narração com Edge TTS.
+6. Renderiza um MP4 vertical com Python, Pillow e FFmpeg.
+7. Armazena pesquisa, ranking, roteiro e vídeo como artifact do GitHub Actions.
 
-Esta primeira versão gera um vídeo visual de teste sem narração. A próxima etapa adicionará TTS e legendas antes de qualquer publicação.
-
-## Configuração local (opcional)
-
-1. Instale Python 3.12 e FFmpeg.
-2. `pip install -r requirements.txt`
-3. Copie `.env.example` para `.env` e adicione a chave Gemini.
-4. `python main.py`
+> Esta é a primeira etapa funcional. Ainda não integra a montagem documental completa do OpenMontage, não aplica automaticamente a skill Agent Video Editor e não produz a versão long-form. Essas integrações ficam para a próxima fase após validar o pipeline básico.
 
 ## Configuração no GitHub
 
-1. Crie um repositório `ai-content-factory`.
-2. Envie todos os arquivos deste projeto.
-3. Abra Settings → Secrets and variables → Actions.
-4. Crie o secret `GEMINI_API_KEY`.
-5. Abra Actions e habilite workflows.
-6. Execute `AI Content Factory` manualmente em Run workflow.
-7. Baixe o artifact `ai-content-...` para conferir o MP4.
+1. Em Settings → Secrets and variables → Actions, crie o secret `GROQ_API_KEY`.
+2. Abra a aba Actions e habilite workflows, se solicitado.
+3. Selecione **Finance Video Automation** e clique em **Run workflow**.
+4. Ao terminar, abra a execução e baixe o artifact `finance-video-...`.
 
-## Agendamento
+O workflow também está agendado diariamente às 08:00 no horário de Brasília (11:00 UTC). O GitHub pode atrasar execuções agendadas em períodos de alta demanda.
 
-O workflow está configurado para executar às 03:00, 11:00 e 19:00 no horário de Brasília/Itajaí (UTC-3). O GitHub Actions pode atrasar execuções agendadas em períodos de alta demanda.
+## Execução local (opcional)
 
-## Segurança e custos
+- Python 3.12
+- FFmpeg
+- `pip install -r requirements.txt`
+- Configure `GROQ_API_KEY` no ambiente ou em um arquivo `.env` local (nunca faça commit desse arquivo).
+- Execute `python main.py`.
 
-- Nunca coloque chaves no código ou em arquivos commitados.
-- O uso da Gemini API está sujeito aos limites e termos do plano gratuito vigente.
-- GitHub Actions tem limites de minutos e armazenamento conforme visibilidade e plano do repositório.
-- Este MVP não publica automaticamente em nenhuma rede social.
-- Não habilite faturamento sem revisar os limites e controles de gasto.
+## Segurança, direitos e custos
+
+- Nunca coloque chaves de API no código, nos arquivos de configuração ou em commits.
+- O repositório está público; use somente GitHub Secrets para credenciais.
+- O uso do Groq e do Edge TTS está sujeito a limites, disponibilidade e termos próprios.
+- GitHub Actions tem limites de minutos e armazenamento conforme o plano e a visibilidade do repositório.
+- O vídeo usa arte gráfica gerada pelo projeto; não baixa nem reutiliza vídeos de terceiros.
+- Não há publicação automática no YouTube. A publicação deve ser configurada e aprovada separadamente.
