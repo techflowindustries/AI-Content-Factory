@@ -235,9 +235,16 @@ def make_video(video, output_dir, index):
         "-filter_complex", filter_complex,
         "-map", previous, "-map", f"{len(clips)}:a:0",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
-        "-c:a", "aac", "-b:a", "192k",
+        # Force broadly supported 8-bit 4:2:0 H.264 for browsers, phones and editors.
+        "-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.1",
+        "-r", "30", "-fps_mode", "cfr",
+        "-color_range", "tv", "-colorspace", "bt709",
+        "-color_primaries", "bt709", "-color_trc", "bt709",
+        "-c:a", "aac", "-profile:a", "aac_low", "-b:a", "192k",
+        "-ar", "48000", "-ac", "2",
         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-t", f"{duration:.3f}", "-movflags", "+faststart", str(mp4)
+        "-t", f"{duration:.3f}", "-movflags", "+faststart",
+        "-video_track_timescale", "90000", str(mp4)
     ]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode:
