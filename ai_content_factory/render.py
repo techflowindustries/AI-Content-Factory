@@ -97,7 +97,7 @@ def render_card(title, narration, output_path):
 
     draw.text(
         (85, 1740),
-        "Siga para mais conteúdo sobre tecnologia",
+        "Siga para mais conteúdo sobre economia e negócios",
         font=small_font,
         fill=ACCENT
     )
