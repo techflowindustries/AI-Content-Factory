@@ -146,7 +146,8 @@ def make_video(video, output_dir, index):
     audio = base.with_suffix(".mp3")
     mp4 = base.with_suffix(".mp4")
 
-    generate_audio(video["narration"], str(audio))
+    # Edge TTS supplies real word timestamps; scene cuts are aligned to spoken words.
+    word_times = generate_audio(video["narration"], str(audio))
     duration = _probe_duration(audio)
 
     visuals = video.get("visuals") or ["economia e negócios"] * 6
@@ -155,8 +156,30 @@ def make_video(video, output_dir, index):
         visuals.extend(["mercado financeiro"] * (5 - len(visuals)))
 
     assets, credits = find_scene_images(visuals, output_dir / f"media_{index:02d}")
-    segment = duration / len(visuals)
+    valid_words = [w for w in word_times if w.get("text") and 0 <= w.get("start", -1) < duration]
+    scene_count = len(visuals)
+    scene_durations = []
+
+    if len(valid_words) >= scene_count:
+        # Divide the spoken words into narrative-sized groups, using TTS timestamps.
+        for i in range(scene_count):
+            left = round(i * len(valid_words) / scene_count)
+            right = round((i + 1) * len(valid_words) / scene_count)
+            start_time = 0.0 if i == 0 else valid_words[left]["start"]
+            end_time = duration if i == scene_count - 1 else valid_words[right]["start"]
+            scene_durations.append(max(1.2, end_time - start_time))
+        # Normalize tiny timestamp rounding differences to the exact audio duration.
+        scale = duration / sum(scene_durations)
+        scene_durations = [d * scale for d in scene_durations]
+        print(f"Sincronização: {len(valid_words)} palavras alinhadas em {scene_count} cenas.")
+    else:
+        scene_durations = [duration / scene_count] * scene_count
+        print("Aviso: TTS não forneceu marcações suficientes; usando divisão uniforme.")
+
+    transition = min(0.42, max(0.25, duration / (scene_count * 5)))
+    transition_names = ["fade", "smoothleft", "dissolve", "wipeleft", "fade", "smoothleft", "dissolve"]
     clips = []
+    clip_durations = []
 
     for i, visual in enumerate(visuals):
         still = output_dir / f"scene_{index:02d}_{i:02d}.jpg"
@@ -164,18 +187,20 @@ def make_video(video, output_dir, index):
         image_path = (assets[i] or {}).get("path") if i < len(assets) and assets[i] else None
         _scene_card(still, video["title"], visual, i, image_path)
 
-        frames = max(1, round(segment * 30))
-        # Slow, centered 5% Ken Burns move. Explicit frame count prevents drift.
+        clip_duration = scene_durations[i] + (transition if i < scene_count - 1 else 0)
+        clip_durations.append(clip_duration)
+        frames = max(2, round(clip_duration * 30))
         vf = (
             "scale=1200:2134:force_original_aspect_ratio=increase,"
             "crop=1200:2134,"
-            f"zoompan=z='min(1+0.00025*on,1.05)':"
+            "zoompan=z='min(1+0.00018*on,1.045)':"
             "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-            f"d={frames}:s=1080x1920:fps=30,format=yuv420p"
+            f"d={frames}:s=1080x1920:fps=30,"
+            "setsar=1,format=yuv420p"
         )
         cmd = [
             "ffmpeg", "-y", "-loop", "1", "-framerate", "30", "-i", str(still),
-            "-vf", vf, "-frames:v", str(frames), "-an",
+            "-vf", vf, "-frames:v", str(frames), "-an", "-r", "30",
             "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
             str(clip)
         ]
@@ -184,18 +209,39 @@ def make_video(video, output_dir, index):
             raise RuntimeError(f"FFmpeg falhou na cena {i + 1}: {result.stderr[-1800:]}")
         clips.append(clip)
 
-    concat_file = output_dir / f"concat_{index:02d}.txt"
-    concat_file.write_text("".join(f"file '{p.resolve()}'\n" for p in clips), encoding="utf-8")
-    cmd = [
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-        "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+    # Professional, restrained transitions. Overlap is accounted for so the final
+    # video duration remains aligned with the narration rather than cutting it short.
+    inputs = "".join(f"-i '{p.resolve()}' " for p in clips)
+    filters = []
+    previous = "[0:v]"
+    elapsed = clip_durations[0]
+    for i in range(1, len(clips)):
+        offset = max(0.0, elapsed - transition)
+        output_label = f"[v{i}]"
+        transition_name = transition_names[(i - 1) % len(transition_names)]
+        filters.append(
+            f"{previous}[{i}:v]xfade=transition={transition_name}:"
+            f"duration={transition:.3f}:offset={offset:.3f}{output_label}"
+        )
+        previous = output_label
+        elapsed = elapsed + clip_durations[i] - transition
+
+    filter_complex = ";".join(filters)
+    cmd = ["ffmpeg", "-y"]
+    for clip in clips:
+        cmd += ["-i", str(clip)]
+    cmd += ["-i", str(audio)]
+    cmd += [
+        "-filter_complex", filter_complex,
+        "-map", previous, "-map", f"{len(clips)}:a:0",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+        "-c:a", "aac", "-b:a", "192k",
         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-shortest", "-movflags", "+faststart", str(mp4)
+        "-t", f"{duration:.3f}", "-movflags", "+faststart", str(mp4)
     ]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode:
-        raise RuntimeError(f"Erro ao finalizar vídeo: {result.stderr[-2500:]}")
+        raise RuntimeError(f"Erro ao finalizar vídeo com transições: {result.stderr[-3000:]}")
 
     credits_path = output_dir / f"credits_{index:02d}.json"
     credits_path.write_text(json.dumps(credits, ensure_ascii=False, indent=2), encoding="utf-8")
