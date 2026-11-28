@@ -12,24 +12,27 @@ def create_scripts(items, count=1):
             break
 
         prompt = f"""
-Você é roteirista e editor de um canal documental brasileiro sobre dinheiro,
-economia, negócios e investimentos.
+Você é roteirista de um canal documental brasileiro sobre economia, dinheiro e negócios,
+com linguagem e ritmo de documentário premium para YouTube.
 
-Crie UM roteiro original para um YouTube Short vertical de aproximadamente
-40 a 60 segundos. O vídeo deve ter ritmo de documentário moderno, com gancho
-forte, explicação clara e conclusão memorável. Público geral interessado em
-economia e negócios.
+Crie UM roteiro original para um YouTube Short vertical de 40 a 60 segundos.
 
-REGRAS:
-- Use somente fatos sustentados pela pauta fornecida.
-- Não invente números, datas, falas, citações ou relações causais.
-- Diferencie fatos confirmados de interpretações.
-- Não dê recomendação personalizada de investimento.
-- Evite clickbait enganoso e promessas de enriquecimento.
-- Narração natural em português brasileiro.
-- Sugira imagens de apoio licenciadas, cenas de empresas/mercados, gráficos,
-  documentos públicos e motion graphics. Não sugira copiar vídeos de outros canais.
-- Não use personagens cartoon nem estética infantil.
+REGRAS DE NARRAÇÃO:
+- Escreva em português brasileiro natural, como uma pessoa explicando uma história.
+- O texto deve soar bem em voz alta: frases curtas, pausas naturais e transições claras.
+- Evite frases excessivamente formais, listas, jargões desnecessários e construções típicas de texto de IA.
+- Use aproximadamente 100 a 125 palavras. Não escreva instruções de edição dentro da narração.
+- Abra com um gancho específico, explique o contexto e termine com uma conclusão memorável.
+- Use somente fatos sustentados pela pauta. Não invente números, datas, falas ou relações causais.
+- Diferencie fatos confirmados de interpretações. Não dê recomendação personalizada de investimento.
+
+REGRAS VISUAIS:
+- Sugira de 6 a 8 cenas, em sequência narrativa.
+- Cada item de "visuals" deve ser APENAS uma busca visual curta, de 2 a 5 palavras.
+- Exemplos válidos: "fábrica de semicondutores", "bolsa de valores", "laboratório universitário", "gráfico de investimentos".
+- NÃO escreva "Cena 1:", frases completas, instruções de animação ou explicações.
+- Priorize fotografias reais de empresas, fábricas, cidades, laboratórios, pessoas trabalhando,
+  dinheiro, documentos e mercados. Não use personagens cartoon nem avatares.
 
 Retorne APENAS JSON neste formato:
 {{
@@ -40,18 +43,17 @@ Retorne APENAS JSON neste formato:
       "narration": "narração completa",
       "caption": "descrição para publicação",
       "hashtags": ["#economia", "#negocios"],
-      "sources": [
-        {{"title": "título da fonte", "url": "URL"}}
-      ],
+      "sources": [{{"title": "título da fonte", "url": "URL"}}],
       "visuals": [
-        "cena 1 com B-roll ou gráfico sugerido",
-        "cena 2 com B-roll ou gráfico sugerido"
+        "fábrica de semicondutores",
+        "laboratório universitário",
+        "bolsa de valores"
       ]
     }}
   ]
 }}
 
-PAUTA RANQUEADA:
+PAUTA:
 {json.dumps(item, ensure_ascii=False)}
 """
         result = generate_json(prompt)
