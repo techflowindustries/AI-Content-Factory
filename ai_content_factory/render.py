@@ -197,7 +197,7 @@ def _write_captions(word_times, duration, output_path):
         ])
     if not lines:
         return None
-    output_path.write_text("\\n".join(lines), encoding="utf-8")
+    output_path.write_text("\n".join(lines), encoding="utf-8")
     return output_path
 
 def make_video(video, output_dir, index):
@@ -296,7 +296,7 @@ def make_video(video, output_dir, index):
     )
     final_video_label = previous
     if captions:
-        subtitle_path = str(captions.resolve()).replace("\\\\", "/").replace(":", "\\\\:")
+        subtitle_path = str(captions.resolve()).replace("\\", "/").replace(":", "\\:")
         style = (
             "FontName=DejaVu Sans,FontSize=58,Bold=1,"
             "PrimaryColour=&H00FFFFFF,OutlineColour=&HCC000000,"
@@ -308,7 +308,7 @@ def make_video(video, output_dir, index):
         )
         filter_complex = ";".join(filters)
         final_video_label = "[captioned]"
-        print(f"Legendas sincronizadas: {len(groups) if 'groups' in locals() else 'frases'} blocos.")
+        print(f"Legendas sincronizadas a partir de {len(valid_words)} marcações de palavras.")
 
     cmd = ["ffmpeg", "-y"]
     for clip in clips:
