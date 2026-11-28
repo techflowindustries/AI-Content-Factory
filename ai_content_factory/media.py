@@ -7,7 +7,7 @@ import requests
 
 API = "https://commons.wikimedia.org/w/api.php"
 HEADERS = {"User-Agent": "AIContentFactory/1.0 (documentary video; contact: repository owner)"}
-ALLOWED = ("CC0", "Public domain", "Public Domain", "CC BY", "CC-BY", "CC BY-SA", "CC-BY-SA")
+ALLOWED_LICENSES = {"cc0", "public domain", "cc by", "cc by-sa", "cc-by", "cc-by-sa"}
 
 
 def _clean(value):
@@ -39,7 +39,7 @@ def search_commons(query, output_dir, limit=3):
         license_name = _clean(meta.get("LicenseShortName", {}).get("value"))
         usage = _clean(meta.get("UsageTerms", {}).get("value"))
         license_url = _clean(meta.get("LicenseUrl", {}).get("value"))
-        if not any(term.lower() in (license_name + " " + usage).lower() for term in ALLOWED):
+        if license_name.lower().strip() not in ALLOWED_LICENSES and usage.lower().strip() not in ALLOWED_LICENSES:
             continue
         url = info.get("thumburl") or info.get("url")
         if not url:
