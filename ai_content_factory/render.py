@@ -139,6 +139,67 @@ def _probe_duration(path):
     return max(1.0, float(result.stdout.strip()))
 
 
+
+def _srt_timestamp(seconds):
+    milliseconds = max(0, round(float(seconds) * 1000))
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    seconds, milliseconds = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{milliseconds:03d}"
+
+
+def _write_captions(word_times, duration, output_path):
+    """Create readable phrase captions aligned to Edge TTS word boundaries."""
+    words = [
+        item for item in word_times
+        if item.get("text") and 0 <= float(item.get("start", -1)) < duration
+    ]
+    if not words:
+        return None
+
+    groups = []
+    current = []
+    for item in words:
+        token = str(item["text"]).strip()
+        if not token:
+            continue
+        if current:
+            previous = current[-1]
+            pause = float(item["start"]) - (
+                float(previous["start"]) + float(previous.get("duration", 0))
+            )
+            previous_text = str(previous["text"]).strip()
+            if len(current) >= 5 or pause > 0.42 or re.search(r"[.!?;:]$", previous_text):
+                groups.append(current)
+                current = []
+        current.append(item)
+    if current:
+        groups.append(current)
+
+    lines = []
+    for number, group in enumerate(groups, start=1):
+        text = " ".join(str(item["text"]).strip() for item in group)
+        start = max(0.0, float(group[0]["start"]) - 0.035)
+        last = group[-1]
+        end = min(
+            duration,
+            float(last["start"]) + max(0.12, float(last.get("duration", 0))) + 0.16
+        )
+        if end - start < 0.35:
+            end = min(duration, start + 0.55)
+        if end <= start:
+            continue
+        lines.extend([
+            str(number),
+            f"{_srt_timestamp(start)} --> {_srt_timestamp(end)}",
+            text,
+            ""
+        ])
+    if not lines:
+        return None
+    output_path.write_text("\n".join(lines), encoding="utf-8")
+    return output_path
+
 def make_video(video, output_dir, index):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -227,13 +288,35 @@ def make_video(video, output_dir, index):
         elapsed = elapsed + clip_durations[i] - transition
 
     filter_complex = ";".join(filters)
+
+    # Burn in concise, narration-synchronized captions to occupy the frame
+    # with useful information while preserving the documentary image.
+    captions = _write_captions(
+        valid_words, duration, output_dir / f"captions_{index:02d}.srt"
+    )
+    final_video_label = previous
+    if captions:
+        subtitle_path = str(captions.resolve()).replace("\\", "/").replace(":", "\\:")
+        style = (
+            "FontName=DejaVu Sans,FontSize=58,Bold=1,"
+            "PrimaryColour=&H00FFFFFF,OutlineColour=&HCC000000,"
+            "BorderStyle=1,Outline=4,Shadow=1,Alignment=2,MarginV=300"
+        )
+        filters.append(
+            f"{previous}subtitles=filename='{subtitle_path}':"
+            f"force_style='{style}'[captioned]"
+        )
+        filter_complex = ";".join(filters)
+        final_video_label = "[captioned]"
+        print(f"Legendas sincronizadas a partir de {len(valid_words)} marcações de palavras.")
+
     cmd = ["ffmpeg", "-y"]
     for clip in clips:
         cmd += ["-i", str(clip)]
     cmd += ["-i", str(audio)]
     cmd += [
         "-filter_complex", filter_complex,
-        "-map", previous, "-map", f"{len(clips)}:a:0",
+        "-map", final_video_label, "-map", f"{len(clips)}:a:0",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
         # Force broadly supported 8-bit 4:2:0 H.264 for browsers, phones and editors.
         "-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.1",
