@@ -1,23 +1,27 @@
 {
   "channel": {
-    "niche": "Notícias e assuntos em alta no Brasil e no mundo",
+    "niche": "Economia, dinheiro, negócios e investimentos",
     "language": "Português brasileiro",
-    "style": "Vídeos informativos com narração",
-    "target_duration_seconds": 40,
+    "style": "Documentário faceless, informativo e profissional",
+    "target_duration_seconds": 45,
     "videos_per_run": 1
   },
   "sources": [
     "https://trends.google.com/trending/rss?geo=BR",
-    "https://news.google.com/rss/search?q=Brasil+quando%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
-    "https://news.google.com/rss/search?q=mundo+quando%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
-    "https://news.google.com/rss/search?q=economia+neg%C3%B3cios+quando%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
-    "https://news.google.com/rss/search?q=tecnologia+ci%C3%AAncia+quando%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
-    "https://news.google.com/rss/search?q=esportes+quando%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
-    "https://news.google.com/rss/search?q=entretenimento+cultura+quando%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419"
+    "https://news.google.com/rss/search?q=economia+OR+finan%C3%A7as+OR+infla%C3%A7%C3%A3o+OR+juros+Brasil+when%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
+    "https://news.google.com/rss/search?q=investimentos+OR+bolsa+OR+Ibovespa+OR+d%C3%B3lar+when%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
+    "https://news.google.com/rss/search?q=neg%C3%B3cios+OR+empresas+OR+mercado+financeiro+when%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419",
+    "https://news.google.com/rss/search?q=Federal+Reserve+OR+Wall+Street+OR+Bitcoin+OR+Nvidia+OR+tariffs+when%3A1d&hl=pt-BR&gl=BR&ceid=BR%3Apt-419"
   ],
   "video": {
     "width": 1080,
     "height": 1920,
     "fps": 30
+  },
+  "trend_scoring": {
+    "finance_relevance_weight": 0.50,
+    "freshness_weight": 0.30,
+    "trend_traffic_weight": 0.20,
+    "max_candidates": 20
   }
 }
